@@ -94,6 +94,34 @@ const renderer: RendererObject = {
   },
 };
 
+/**
+ * One-line plain-text summary of node markdown: the first non-empty line
+ * with block/inline markup stripped, truncated with an ellipsis.
+ */
+export function plainTextSummary(source: string, maxLength = 90): string {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  let summary = '';
+  for (const rawLine of lines) {
+    const cleaned = rawLine
+      .replace(/\s*```+\s*/g, '')
+      .replace(/^\s{0,3}#{1,6}\s+/, '')
+      .replace(/^\s*(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?/, '')
+      .replace(/^\s*>\s?/, '')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/[*_~]+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (cleaned !== '') {
+      summary = cleaned;
+      break;
+    }
+  }
+  const chars = Array.from(summary);
+  return chars.length > maxLength ? `${chars.slice(0, Math.max(1, maxLength - 1)).join('')}…` : summary;
+}
+
 const markdown = new Marked({
   gfm: true,
   breaks: true,

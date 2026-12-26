@@ -12,15 +12,21 @@ import {
   MindMapFileError,
   addChild,
   addSibling,
+  applyTaskMarker,
   countNodes,
   createDocument,
+  cycleTaskState,
   deleteSubtree,
   findNode,
   findParent,
+  listTasks,
   moveNode,
+  normalizeDocumentTasks,
   parseMindMapFile,
+  rollupTasks,
   serializeMindMap,
   setNodeText,
+  setTaskState,
   type MindMapDocument,
   type MindMapFileErrorCode,
   type MindMapLayout,
@@ -29,6 +35,7 @@ import {
 import { MindMapCanvas } from '../editor/MindMapCanvas';
 import { measureNodeCards } from '../editor/measure';
 import { NodeEditor } from './NodeEditor';
+import { TaskPanel } from './TaskPanel';
 
 interface ToastState {
   readonly kind: 'success' | 'error' | 'info';
@@ -61,9 +68,9 @@ function createInitialDocument(): MindMapDocument {
   doc = addChild(doc, 'ideas', 'شروع با یک عنوان فارسی', { id: 'idea-1' }).document;
   doc = addChild(doc, 'ideas', '**Markdown** زنده در هر گره', { id: 'idea-2' }).document;
   doc = addChild(doc, 'root', '## برنامه‌ریزی', { id: 'plan' }).document;
-  doc = addChild(doc, 'plan', 'کارها را به شاخه‌های کوچک‌تر تقسیم کن', { id: 'plan-1' }).document;
+  doc = addChild(doc, 'plan', 'کارها را به شاخه‌های کوچک‌تر تقسیم کن', { id: 'plan-1', task: 'todo' }).document;
   doc = addChild(doc, 'root', '## مرور', { id: 'review' }).document;
-  doc = addChild(doc, 'review', 'ذخیره و بازکردن با `.mindmap.json`', { id: 'review-1' }).document;
+  doc = addChild(doc, 'review', 'ذخیره و بازکردن با `.mindmap.json`', { id: 'review-1', task: 'done' }).document;
   return doc;
 }
 
@@ -92,6 +99,9 @@ export default function Editor() {
 
   const [layout, setLayout] = useState<MindMapLayout>(EMPTY_LAYOUT);
   const layoutRef = useRef<MindMapLayout>(EMPTY_LAYOUT);
+
+  const [selectedId, setSelectedId] = useState<NodeId>(doc.root.id);
+  const [taskPanelOpen, setTaskPanelOpen] = useState(false);
 
   const [viewPercent, setViewPercent] = useState(100);
   const [canvasVersion, setCanvasVersion] = useState(0);
@@ -171,6 +181,7 @@ export default function Editor() {
     if (!findNode(doc.root, selected)) {
       selected = doc.root.id;
       selectedRef.current = selected;
+      setSelectedId(selected);
     }
 
     const nextLayout = controller.render(doc, sizes, selected);
@@ -223,6 +234,7 @@ export default function Editor() {
     if (!findNode(docRef.current.root, id)) return;
     if (selectedRef.current !== id) {
       selectedRef.current = id;
+      setSelectedId(id);
       canvasRef.current?.setSelected(id);
     }
     if (focus) viewportRef.current?.focus({ preventScroll: true });
@@ -253,7 +265,7 @@ export default function Editor() {
 
     const onDoubleClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
-      if (target?.closest('.node-editor')) return;
+      if (target?.closest('.node-editor') || target?.closest('.mm-task-toggle')) return;
       const controller = canvasRef.current;
       if (!controller) return;
       const nodeId = controller.hitTest(event.clientX, event.clientY);
@@ -271,6 +283,7 @@ export default function Editor() {
   const commitCurrentEditing = (): void => {
     const active = editingRef.current;
     if (!active) return;
+    setDocument(applyTaskMarker(docRef.current, active.id));
     pendingRevealRef.current = active.id;
     closeEditor();
   };
@@ -284,7 +297,8 @@ export default function Editor() {
   const commitEdit = (text: string): void => {
     const active = editingRef.current;
     if (!active) return;
-    setDocument(setNodeText(docRef.current, active.id, text));
+    const withText = setNodeText(docRef.current, active.id, text);
+    setDocument(applyTaskMarker(withText, active.id));
     pendingRevealRef.current = active.id;
     closeEditor();
   };
@@ -306,6 +320,7 @@ export default function Editor() {
 
     setDocument(result.document);
     selectedRef.current = result.node.id;
+    setSelectedId(result.node.id);
     pendingRevealRef.current = result.node.id;
     startEditing(result.node.id);
   };
@@ -340,8 +355,35 @@ export default function Editor() {
     const nextSelected =
       parent.children[index + 1]?.id ?? parent.children[index - 1]?.id ?? parent.id;
     selectedRef.current = nextSelected;
+    setSelectedId(nextSelected);
     setDocument(next);
     pendingRevealRef.current = nextSelected;
+  };
+
+  /** Mark a task node done or open again (used by card and panel checkboxes). */
+  const toggleTask = (id: NodeId): void => {
+    const node = findNode(docRef.current.root, id);
+    if (!node || node.task === 'none') return;
+    setDocument(setTaskState(docRef.current, id, node.task === 'done' ? 'todo' : 'done'));
+  };
+
+  /** Cycle the selected node: no task -> open task -> done task -> no task. */
+  const cycleSelectedTask = (): void => {
+    const current = docRef.current;
+    const node = findNode(current.root, selectedRef.current);
+    if (!node) return;
+    setDocument(setTaskState(current, node.id, cycleTaskState(node.task)));
+    focusViewport();
+  };
+
+  /** Jump to a task's node from the task overview panel. */
+  const jumpToTask = (id: NodeId): void => {
+    if (!findNode(docRef.current.root, id)) return;
+    selectNode(id, true);
+    canvasRef.current?.ensureVisible(id);
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 680px)').matches) {
+      setTaskPanelOpen(false);
+    }
   };
 
   const moveSelectionBySibling = (delta: -1 | 1): void => {
@@ -382,6 +424,12 @@ export default function Editor() {
       case 'F2':
         event.preventDefault();
         startEditing(selected);
+        break;
+      case 't':
+      case 'T':
+      case 'ف':
+        event.preventDefault();
+        cycleSelectedTask();
         break;
       case 'Delete':
       case 'Backspace':
@@ -446,7 +494,7 @@ export default function Editor() {
 
     try {
       const source = await file.text();
-      const opened = parseMindMapFile(source);
+      const opened = normalizeDocumentTasks(parseMindMapFile(source));
 
       if (editingRef.current) {
         editingRef.current = null;
@@ -456,6 +504,7 @@ export default function Editor() {
       pendingRevealRef.current = null;
       didUserNavigateRef.current = false;
       selectedRef.current = opened.root.id;
+      setSelectedId(opened.root.id);
       setDocument(opened);
       showToast('success', `فایل «${file.name}» باز شد.`);
       focusViewport();
@@ -490,6 +539,19 @@ export default function Editor() {
     if (event.button !== 0 && event.button !== 1) return;
     const controller = canvasRef.current;
     if (!controller) return;
+
+    const toggle = (event.target as Element | null)?.closest?.('.mm-task-toggle') as HTMLElement | null;
+    if (toggle && event.button === 0) {
+      event.preventDefault();
+      if (editingRef.current) commitCurrentEditing();
+      const nodeId = toggle.getAttribute('data-task-toggle');
+      if (nodeId) {
+        selectNode(nodeId, false);
+        toggleTask(nodeId);
+      }
+      focusViewport();
+      return;
+    }
 
     if (editingRef.current) commitCurrentEditing();
 
@@ -533,8 +595,21 @@ export default function Editor() {
   };
 
   const nodeCount = useMemo(() => countNodes(doc.root), [doc]);
+  const taskSummary = useMemo(() => rollupTasks(doc.root), [doc]);
+  const openTasks = useMemo(() => listTasks(doc.root, 'open'), [doc]);
+  const doneTasks = useMemo(() => listTasks(doc.root, 'done'), [doc]);
   const editingNode = editingId ? findNode(doc.root, editingId) : undefined;
   const editingRect = editingId ? layout.nodes.get(editingId) : undefined;
+
+  const selectedTask = findNode(doc.root, selectedId)?.task ?? 'none';
+  const taskButtonLabel =
+    selectedTask === 'none' ? 'تسک' : selectedTask === 'todo' ? 'انجام شد' : 'حذف تسک';
+  const taskButtonTitle =
+    selectedTask === 'none'
+      ? 'افزودن تسک به گرهٔ انتخاب‌شده (T)'
+      : selectedTask === 'todo'
+        ? 'علامت‌زدن به‌عنوان انجام‌شده (T)'
+        : 'حذف تسک از گرهٔ انتخاب‌شده (T)';
 
   return (
     <div className="editor-app">
@@ -559,13 +634,53 @@ export default function Editor() {
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
               <path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            ذخیره
+            <span className="btn-label">ذخیره</span>
           </button>
           <button type="button" className="btn" onClick={openFileDialog} title="بازکردن فایل ‎.mindmap.json">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
               <path d="M4 8.5V18a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 18V9.5A1.5 1.5 0 0 0 18.5 8H12l-2-2.5H5.5A1.5 1.5 0 0 0 4 7v1.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
             </svg>
-            بازکردن
+            <span className="btn-label">بازکردن</span>
+          </button>
+          <button
+            type="button"
+            className={`btn btn--task is-${selectedTask}`}
+            onClick={cycleSelectedTask}
+            title={taskButtonTitle}
+            aria-label={taskButtonTitle}
+            data-task-state={selectedTask}
+          >
+            {selectedTask === 'done' ? (
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                <path d="m8.5 8.5 7 7m0-7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                {selectedTask === 'todo' ? (
+                  <path d="m8 12.3 2.8 2.8 5.4-5.7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                ) : null}
+              </svg>
+            )}
+            <span className="btn-label">{taskButtonLabel}</span>
+          </button>
+          <button
+            type="button"
+            className={`btn btn--tasks${taskPanelOpen ? ' is-active' : ''}`}
+            onClick={() => setTaskPanelOpen((open) => !open)}
+            aria-expanded={taskPanelOpen}
+            aria-controls="task-panel"
+            title="فهرست کارها"
+            aria-label={`فهرست کارها، ${faNumber(openTasks.length)} کار باز`}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+              <path d="m4 7.5 1.6 1.6L8.5 6M4 16l1.6 1.6L8.5 14.5M11.5 7.5H20m-8.5 8.5H20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="btn-label">کارها</span>
+            <span className={`btn-badge${openTasks.length === 0 ? ' is-zero' : ''}`} aria-hidden="true">
+              {faNumber(openTasks.length)}
+            </span>
           </button>
           <input
             ref={fileInputRef}
@@ -584,7 +699,7 @@ export default function Editor() {
           className={`canvas-viewport${isPanning ? ' is-panning' : ''}`}
           tabIndex={0}
           role="application"
-          aria-label="بوم نقشهٔ ذهنی. با کلیدهای Enter، Tab، Shift+Tab، Space یا F2، Delete و کلیدهای جهت‌دار کار کنید."
+          aria-label="بوم نقشهٔ ذهنی. با کلیدهای Enter، Tab، Shift+Tab، Space یا F2، T برای تسک، Delete و کلیدهای جهت‌دار کار کنید."
           onKeyDown={handleCanvasKeyDown}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -611,6 +726,21 @@ export default function Editor() {
           </div>
           <div ref={measureLayerRef} className="measure-layer" aria-hidden="true" />
         </div>
+
+        {taskPanelOpen ? (
+          <TaskPanel
+            openTasks={openTasks}
+            doneTasks={doneTasks}
+            summary={taskSummary}
+            selectedId={selectedId}
+            onJump={jumpToTask}
+            onToggle={toggleTask}
+            onClose={() => {
+              setTaskPanelOpen(false);
+              focusViewport();
+            }}
+          />
+        ) : null}
 
         <div className="canvas-meta" aria-hidden="true">
           <span>{faNumber(nodeCount)} گره</span>
@@ -639,6 +769,7 @@ export default function Editor() {
           <span><kbd>Tab</kbd> فرزند</span>
           <span><kbd>Shift</kbd>+<kbd>Tab</kbd> ارتقا</span>
           <span><kbd>Space</kbd> / <kbd>F2</kbd> ویرایش</span>
+          <span><kbd>T</kbd> تسک</span>
           <span><kbd>Delete</kbd> حذف</span>
         </div>
 

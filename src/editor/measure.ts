@@ -2,13 +2,14 @@
 
 import {
   NODE_CARD_LIMITS,
+  ancestorRollup,
   getNodeKind,
   type MindMapDocument,
   type MindMapNode,
   type NodeId,
   type NodeSize,
 } from '../core';
-import { buildCardContentHtml } from './nodeTemplate';
+import { buildCardInnerHtml } from './nodeTemplate';
 
 /** Measure every node card in the document using the shared card CSS. */
 export function measureNodeCards(
@@ -27,7 +28,7 @@ export function measureNodeCards(
     card.style.minWidth = `${limits.minWidth}px`;
     card.style.maxWidth = `${limits.maxWidth}px`;
     card.style.height = 'auto';
-    card.innerHTML = `<div class="mm-node-content">${buildCardContentHtml(node.text, kind)}</div>`;
+    card.innerHTML = buildCardInnerHtml(node.id, node.text, kind, node.task, ancestorRollup(node));
     measureRoot.appendChild(card);
 
     const rect = card.getBoundingClientRect();

@@ -2,14 +2,26 @@
 
 import { Graph, Point, type Cell, type CellStyle } from '@maxgraph/core';
 import {
+  ancestorRollup,
   layoutMindMap,
   type MindMapDocument,
   type MindMapLayout,
   type NodeId,
   type NodeKind,
   type NodeSize,
+  type TaskRollup,
+  type TaskState,
 } from '../core';
 import { buildNodeLabelHtml } from './nodeTemplate';
+import {
+  fitTransform,
+  overlayOffset,
+  panTransformByPixels,
+  revealTransform,
+  screenToWorld,
+  zoomTransformAround,
+  type ViewTransform,
+} from './viewMath';
 
 export interface CanvasCallbacks {
   onZoomChange?: (percent: number) => void;
@@ -25,6 +37,10 @@ const FONT_FAMILY = "'Vazirmatn', 'Segoe UI', Tahoma, 'Noto Sans Arabic', system
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function currentView(view: { scale: number; translate: { x: number; y: number } }): ViewTransform {
+  return { scale: view.scale, x: view.translate.x, y: view.translate.y };
 }
 
 function vertexCellId(id: NodeId): string {
@@ -105,6 +121,8 @@ export class MindMapCanvas {
   private selectedId: NodeId | null = null;
   private readonly kinds = new Map<NodeId, NodeKind>();
   private readonly nodeTexts = new Map<NodeId, string>();
+  private readonly taskStates = new Map<NodeId, TaskState>();
+  private readonly rollups = new Map<NodeId, TaskRollup | null>();
   private readonly vertexCells = new Map<NodeId, Cell>();
   private readonly edges = new Map<NodeId, { cell: Cell; parentId: NodeId }>();
   private readonly edgeHighlight = new Map<NodeId, boolean>();
@@ -153,6 +171,8 @@ export class MindMapCanvas {
     this.selectedId = selectedId;
     this.kinds.clear();
     this.nodeTexts.clear();
+    this.taskStates.clear();
+    this.rollups.clear();
     this.vertexCells.clear();
     this.edges.clear();
     this.edgeHighlight.clear();
@@ -173,10 +193,13 @@ export class MindMapCanvas {
         const rect = layout.nodes.get(node.id);
         if (!rect) return;
 
+        const rollup = ancestorRollup(node);
         this.kinds.set(node.id, rect.kind);
         this.nodeTexts.set(node.id, node.text);
+        this.taskStates.set(node.id, node.task);
+        this.rollups.set(node.id, rollup);
         const selected = node.id === selectedId;
-        const value = buildNodeLabelHtml(node.id, node.text, rect.kind, selected);
+        const value = buildNodeLabelHtml(node.id, node.text, rect.kind, selected, node.task, rollup);
         const cell = this.graph.insertVertex(
           null,
           vertexCellId(node.id),
@@ -241,11 +264,13 @@ export class MindMapCanvas {
       if (id === null) continue;
       const kind = this.kinds.get(id);
       const text = this.nodeTexts.get(id);
+      const task = this.taskStates.get(id) ?? 'none';
+      const rollup = this.rollups.get(id) ?? null;
       const cell = this.vertexCells.get(id);
       if (kind === undefined || text === undefined || !cell) continue;
       this.graph.cellLabelChanged(
         cell,
-        buildNodeLabelHtml(id, text, kind, id === selectedId),
+        buildNodeLabelHtml(id, text, kind, id === selectedId, task, rollup),
         false,
       );
     }
@@ -262,13 +287,19 @@ export class MindMapCanvas {
     return this.currentLayout;
   }
 
-  /** Node under a client (mouse) point, or null for the background. */
+  /**
+   * Node under a client (mouse) point, or null for the background.
+   * maxGraph maps world to screen as `screen = scale * (world + translate)`.
+   */
   hitTest(clientX: number, clientY: number): NodeId | null {
     const bounds = this.viewport.getBoundingClientRect();
-    const view = this.graph.getView();
-    const scale = view.scale;
-    const worldX = (clientX - bounds.left - view.translate.x) / scale;
-    const worldY = (clientY - bounds.top - view.translate.y) / scale;
+    const world = screenToWorld(
+      currentView(this.graph.getView()),
+      clientX - bounds.left,
+      clientY - bounds.top,
+    );
+    const worldX = world.x;
+    const worldY = world.y;
 
     for (const [id, rect] of this.currentLayout.nodes) {
       if (
@@ -302,13 +333,8 @@ export class MindMapCanvas {
     const nextScale = clamp(previousScale * factor, MIN_SCALE, MAX_SCALE);
     if (nextScale === previousScale) return;
 
-    const worldX = (px - view.translate.x) / previousScale;
-    const worldY = (py - view.translate.y) / previousScale;
-    view.scaleAndTranslate(
-      nextScale,
-      px - worldX * nextScale,
-      py - worldY * nextScale,
-    );
+    const next = zoomTransformAround(currentView(view), nextScale, px, py);
+    view.scaleAndTranslate(next.scale, next.x, next.y);
     this.syncView();
   }
 
@@ -320,7 +346,8 @@ export class MindMapCanvas {
   /** Pan by a delta in screen pixels. */
   panBy(dx: number, dy: number): void {
     const view = this.graph.getView();
-    view.setTranslate(view.translate.x + dx, view.translate.y + dy);
+    const next = panTransformByPixels(currentView(view), dx, dy);
+    view.setTranslate(next.x, next.y);
     this.syncView();
   }
 
@@ -336,9 +363,8 @@ export class MindMapCanvas {
       (vh - padding * 2) / bounds.height,
     );
     const scale = clamp(Math.min(fitScale, FIT_MAX_SCALE), MIN_SCALE, MAX_SCALE);
-    const tx = (vw - bounds.width * scale) / 2 - bounds.x * scale;
-    const ty = (vh - bounds.height * scale) / 2 - bounds.y * scale;
-    this.graph.getView().scaleAndTranslate(scale, tx, ty);
+    const next = fitTransform(bounds, vw, vh, scale);
+    this.graph.getView().scaleAndTranslate(next.scale, next.x, next.y);
     this.syncView();
   }
 
@@ -348,24 +374,14 @@ export class MindMapCanvas {
     if (!rect) return;
 
     const view = this.graph.getView();
-    const scale = view.scale;
     const vw = this.viewport.clientWidth || 800;
     const vh = this.viewport.clientHeight || 600;
     const pad = Math.min(margin, Math.max(24, Math.min(vw, vh) * 0.14));
-    const left = rect.x * scale + view.translate.x;
-    const right = (rect.x + rect.width) * scale + view.translate.x;
-    const top = rect.y * scale + view.translate.y;
-    const bottom = (rect.y + rect.height) * scale + view.translate.y;
 
-    let dx = 0;
-    let dy = 0;
-    if (left < pad) dx = pad - left;
-    else if (right > vw - pad) dx = vw - pad - right;
-    if (top < pad) dy = pad - top;
-    else if (bottom > vh - pad) dy = vh - pad - bottom;
-
-    if (dx !== 0 || dy !== 0) {
-      view.setTranslate(view.translate.x + dx, view.translate.y + dy);
+    const before = currentView(view);
+    const next = revealTransform(before, rect, vw, vh, pad);
+    if (next.x !== before.x || next.y !== before.y) {
+      view.setTranslate(next.x, next.y);
       this.syncView();
     }
   }
@@ -376,10 +392,13 @@ export class MindMapCanvas {
     const scale = view.scale;
     const { x, y } = view.translate;
 
-    this.overlay.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+    // CSS maps points as `scale * world + X`, while maxGraph stores translate
+    // in world units, so the overlay offset must be scaled by the zoom too.
+    const offset = overlayOffset({ scale, x, y });
+    this.overlay.style.transform = `translate(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px) scale(${scale})`;
     this.viewport.style.setProperty('--grid-size', `${(GRID_SIZE * scale).toFixed(2)}px`);
-    this.viewport.style.setProperty('--grid-x', `${x.toFixed(2)}px`);
-    this.viewport.style.setProperty('--grid-y', `${y.toFixed(2)}px`);
+    this.viewport.style.setProperty('--grid-x', `${offset.x.toFixed(2)}px`);
+    this.viewport.style.setProperty('--grid-y', `${offset.y.toFixed(2)}px`);
 
     const percent = Math.round(scale * 100);
     if (percent !== this.lastReportedZoom) {

@@ -16,10 +16,10 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - Business model: completely free on Windows and Linux.
 
 ## Current status
-- 2026-12-26: **Phase 2 (RTL mind-map editor) complete.** **Phase 3 (Tasks in any node) is next and not started.**
-- React chrome in `src/ui/`, maxGraph canvas integration in `src/editor/`, and layout/persistence in `src/core/`; 84 Vitest tests (`npm test`) and `npm run build` pass; full browser flow verified against dev and production preview on desktop and mobile with no console errors.
-- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. Launch shows an 8-node Persian starter map; save downloads `mindmap.mindmap.json`.
-- To continue: start a new session for Phase 3 (see `ROADMAP.md`).
+- 2026-12-26: **Phase 3 (Tasks in any node) complete.** **Phase 4 (Open .md as mind map) is next and not started.**
+- React chrome in `src/ui/`, maxGraph canvas integration in `src/editor/`, and layout/persistence/tasks in `src/core/`; 108 Vitest tests in 9 files (`npm test`) and `npm run build` pass; full task flow verified in the browser (dev and production preview, desktop 1440×900 and mobile 390×844) with no console errors.
+- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. Launch shows an 8-node Persian starter map (with one open task and one done task); save downloads `mindmap.mindmap.json`.
+- To continue: start a new session for Phase 4 (see `ROADMAP.md`).
 
 ## Stack
 - Chosen (approved 2026-12-26); rules and folder layout live in `AGENTS.md` §6: TypeScript + React + Vite, `@maxgraph/core` 0.25.3 (Apache-2.0) as diagram engine, Tauri 2 in Phase 7; targets Windows + Linux.
@@ -29,6 +29,9 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
+| 2026-12-26 | Task UI rules: checkbox (`.mm-task-toggle`) only on nodes whose task ≠ none; clicking a card's checkbox toggles todo↔done; topbar task button, `T`/`t`/`ف` and (via panel) cycle none→todo→done; progress badge (`.mm-rollup`, "X از Y" with mini bar) shown only on nodes with at least one task strictly below, counting the node itself if it is a task; task panel «کارها» is an overlay listing open tasks with path breadcrumb, collapsible done section and click-to-jump | Xmind-style tasks in any box without cluttering task-free nodes; one clear place for task state and navigation | Active |
+| 2026-12-26 | `- [ ]` / `- [x]` marker rule: only a leading Markdown task-item marker on the first line of node text (`-`, `*`, `+`, or `1.` bullet, up to 3 leading spaces) maps to the node's task state and is stripped; applied on edit commit and on file open (`normalizeDocumentTasks`); live preview still shows the raw checkbox while typing | Lets users type task syntax in a node like Markdown while keeping the card clean and file state consistent | Active |
+| 2026-12-26 | Canvas coordinate math: maxGraph maps world→screen as `screen = scale * (world + translate)` (translate in world units); pure helpers in `src/editor/viewMath.ts` (`screenToWorld`, `worldToScreen`, `zoomTransformAround`, `panTransformByPixels`, `fitTransform`, `revealTransform`, `overlayOffset`), overlay/grid CSS offset is `translate * scale` | Fixes a Phase 2 bug where hit-test, zoom, pan, fit, ensureVisible and the editor overlay were only correct near 100% zoom | Active |
 | 2026-12-26 | Phase 2 editor architecture: imperative maxGraph with HTML labels; transparent vertex shapes, visible `.mm-node-card` cards in CSS; off-screen DOM card measurement + pure `layoutMindMap` in `src/core/layout.ts`; React only for chrome in `src/ui/` and one `NodeEditor` | Keeps rendering fast, layout testable, and Markdown safe while using maxGraph for edges/view transform | Active |
 | 2026-12-26 | Own document format `.mindmap.json`: `{ "format": "mindmap-json", "version": 1, "root": ... }`, pretty-printed JSON with trailing newline; parser validates format, version, node shape, duplicate IDs and limits; save filename `mindmap.mindmap.json` | Stable Phase 2 persistence with clear errors; `.md` and other formats stay in Phase 4+ | Active |
 | 2026-12-26 | Keyboard/edit UX: `Enter` sibling (root gets a child), `Tab` child, `Shift+Tab` outdent, `Space`/`F2` edit, `Delete` removes subtree, arrows navigate; structural creation opens the editor; drafts update the doc live; `Ctrl/Cmd+Enter` or blur commits, `Escape` restores the original text | Matches Phase 2 keyboard requirements and Xmind-style flow with live Markdown feedback | Active |
@@ -45,6 +48,7 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 | 2026-12-26 | Split of roles: `AGENTS.md` rules, `memory.md` state and decisions, `ROADMAP.md` phases | Single source of truth, prevents drift | Active |
 
 ## Open questions
+- Inline editor and its text scale with canvas zoom (the overlay lives in canvas coordinates) and can be wide at high zoom; decide whether to keep it screen-sized.
 - Which Xmind paid features matter most (final prioritized list needed before Phase 5)?
 - Is drawio-style free diagramming (shapes, connectors) part of v1 or a later phase?
 - Beyond own `.mindmap.json` + `.md` (Phase 2/4), is `.xmind` or `.drawio` compatibility needed?
@@ -52,4 +56,4 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - Confirm performance budgets (proposal: smooth pan/zoom at ~1,000 nodes, cold start under ~3 s, RAM under ~150 MB, installer under ~20 MB).
 
 ## Next steps
-- Start a new session and run Phase 3 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).
+- Start a new session and run Phase 4 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).
