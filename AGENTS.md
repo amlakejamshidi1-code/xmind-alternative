@@ -68,6 +68,7 @@ Also update `memory.md` when a milestone is finished, the next steps change, or 
 - RTL: Persian/RTL is the default everywhere; use logical CSS properties (`margin-inline-start`, etc.); never hard-code left/right.
 - Performance: React only for UI chrome (toolbar, panels, menus), never per-node graph rendering; the rich-text editor is mounted only for the node being edited; heavy modules (rich-text editor, export, markdown parser) are lazy-loaded; the core model stays independent of the renderer.
 - Markdown: node text is stored as Markdown source; rendering goes through the core renderer; raw HTML in Markdown is escaped, never injected.
+- maxGraph integration: keep the engine imperative in `src/editor/MindMapCanvas.ts`; build node labels only through `src/editor/nodeTemplate.ts` (it strips newlines outside `<pre>` because maxGraph converts newlines to `<br>`); vertex shapes stay transparent with visuals in `.mm-node-card` CSS; use native capture listeners on the viewport where maxGraph intercepts events (wheel, dblclick).
 - Verification: `src/core` logic has Vitest unit tests; run `npm test` and `npm run build` before claiming a change works. Report browser/visual checks separately from automated checks.
 - Git: repository is public on GitHub; commit and push at the end of every completed phase. Never commit `node_modules` or build output. Do not rewrite pushed history.
 

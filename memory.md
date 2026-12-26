@@ -16,10 +16,10 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - Business model: completely free on Windows and Linux.
 
 ## Current status
-- 2026-12-26: **Phase 1 (Core model & markdown engine) complete.** **Phase 2 (RTL mind-map editor) is next and not started.**
-- Core in `src/core/` (model, tree operations, safe Markdown renderer, `.md` parser/serializer, task rollup) with 70 Vitest tests; `npm test` and `npm run build` pass.
-- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. UI is still a placeholder page (no editor yet).
-- To continue: start a new session for Phase 2 (see `ROADMAP.md`).
+- 2026-12-26: **Phase 2 (RTL mind-map editor) complete.** **Phase 3 (Tasks in any node) is next and not started.**
+- React chrome in `src/ui/`, maxGraph canvas integration in `src/editor/`, and layout/persistence in `src/core/`; 84 Vitest tests (`npm test`) and `npm run build` pass; full browser flow verified against dev and production preview on desktop and mobile with no console errors.
+- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. Launch shows an 8-node Persian starter map; save downloads `mindmap.mindmap.json`.
+- To continue: start a new session for Phase 3 (see `ROADMAP.md`).
 
 ## Stack
 - Chosen (approved 2026-12-26); rules and folder layout live in `AGENTS.md` §6: TypeScript + React + Vite, `@maxgraph/core` 0.25.3 (Apache-2.0) as diagram engine, Tauri 2 in Phase 7; targets Windows + Linux.
@@ -29,6 +29,9 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
+| 2026-12-26 | Phase 2 editor architecture: imperative maxGraph with HTML labels; transparent vertex shapes, visible `.mm-node-card` cards in CSS; off-screen DOM card measurement + pure `layoutMindMap` in `src/core/layout.ts`; React only for chrome in `src/ui/` and one `NodeEditor` | Keeps rendering fast, layout testable, and Markdown safe while using maxGraph for edges/view transform | Active |
+| 2026-12-26 | Own document format `.mindmap.json`: `{ "format": "mindmap-json", "version": 1, "root": ... }`, pretty-printed JSON with trailing newline; parser validates format, version, node shape, duplicate IDs and limits; save filename `mindmap.mindmap.json` | Stable Phase 2 persistence with clear errors; `.md` and other formats stay in Phase 4+ | Active |
+| 2026-12-26 | Keyboard/edit UX: `Enter` sibling (root gets a child), `Tab` child, `Shift+Tab` outdent, `Space`/`F2` edit, `Delete` removes subtree, arrows navigate; structural creation opens the editor; drafts update the doc live; `Ctrl/Cmd+Enter` or blur commits, `Escape` restores the original text | Matches Phase 2 keyboard requirements and Xmind-style flow with live Markdown feedback | Active |
 | 2026-12-26 | `.md` ↔ tree mapping: first H1 is root (else `fallbackTitle`), H2–H6 nest by level, list items nest by indentation, `[ ]`/`[x]` map to task state; serializer writes root as H1 and other nodes as nested bullets | Round-trip for Phase 4 and predictable mind-map import/export | Active |
 | 2026-12-26 | Markdown renderer: `marked` 18 with a custom renderer; raw HTML escaped, images reduced to alt text, links allowlisted to http/https/mailto | Mature GFM parsing (emphasis, code, lists, tasks) without HTML/link injection | Active |
 | 2026-12-26 | License: MIT (`LICENSE` in repo since Phase 0) | Public repo needs an OSS license; MIT is the simplest default | Active |
@@ -44,9 +47,9 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 ## Open questions
 - Which Xmind paid features matter most (final prioritized list needed before Phase 5)?
 - Is drawio-style free diagramming (shapes, connectors) part of v1 or a later phase?
-- File format and persistence: own `.mindmap.json` + `.md`, or `.xmind` / `.drawio` compatibility too?
+- Beyond own `.mindmap.json` + `.md` (Phase 2/4), is `.xmind` or `.drawio` compatibility needed?
 - Product name (draw.io and Xmind names/logos cannot be used).
 - Confirm performance budgets (proposal: smooth pan/zoom at ~1,000 nodes, cold start under ~3 s, RAM under ~150 MB, installer under ~20 MB).
 
 ## Next steps
-- Start a new session and run Phase 2 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).
+- Start a new session and run Phase 3 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).

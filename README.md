@@ -2,7 +2,7 @@
 
 Open-source, RTL-first diagram and mind-map editor for Windows and Linux — modeled on drawio, with Xmind-style features, built to be fast and lightweight.
 
-**Status:** Phase 1 (core model & markdown engine) complete. Next: Phase 2 (RTL mind-map editor). See [ROADMAP.md](ROADMAP.md).
+**Status:** Phase 2 (RTL mind-map editor) complete. Next: Phase 3 (tasks in any node). See [ROADMAP.md](ROADMAP.md).
 
 ## Stack
 
@@ -25,6 +25,16 @@ npm test         # unit tests (Vitest)
 - `markdown.ts` — safe Markdown → HTML (headings, emphasis, code, links, lists, tasks; raw HTML escaped)
 - `md-tree.ts` — Markdown outline ↔ mind map parser and serializer
 - `tasks.ts` — per-subtree task rollup (done/total/percent)
+- `layout.ts`, `persistence.ts` — balanced RTL tree layout and `.mindmap.json` save/open format (Phase 2)
+
+## Editor (Phase 2)
+
+`src/ui/` holds the React editor chrome and `src/editor/` the imperative maxGraph canvas integration. The first usable RTL mind-map editor includes:
+
+- Pan (drag empty canvas), wheel zoom, fit, zoom controls, click selection, arrow-key navigation.
+- Keyboard: `Enter` sibling, `Tab` child, `Shift+Tab` outdent, `Space` / `F2` edit, `Delete` remove, `Ctrl+S` save.
+- Inline editor with Persian typing and live Markdown preview; `Ctrl/Cmd+Enter` or blur commits, `Escape` cancels.
+- Save/open the app's own `.mindmap.json` document format.
 
 ## Docs
 
