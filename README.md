@@ -2,7 +2,7 @@
 
 Open-source, RTL-first diagram and mind-map editor for Windows and Linux — modeled on drawio, with Xmind-style features, built to be fast and lightweight.
 
-**Status:** Phase 0 (foundation) complete. See [ROADMAP.md](ROADMAP.md) for the phase plan.
+**Status:** Phase 1 (core model & markdown engine) complete. Next: Phase 2 (RTL mind-map editor). See [ROADMAP.md](ROADMAP.md).
 
 ## Stack
 
@@ -16,6 +16,15 @@ npm run dev      # development server
 npm run build    # type-check and production build
 npm test         # unit tests (Vitest)
 ```
+
+## Core (Phase 1)
+
+`src/core/` is framework-free and covered by Vitest:
+
+- `model.ts`, `document.ts` — immutable tree model and add/move/reorder/delete operations
+- `markdown.ts` — safe Markdown → HTML (headings, emphasis, code, links, lists, tasks; raw HTML escaped)
+- `md-tree.ts` — Markdown outline ↔ mind map parser and serializer
+- `tasks.ts` — per-subtree task rollup (done/total/percent)
 
 ## Docs
 

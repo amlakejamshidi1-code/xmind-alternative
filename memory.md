@@ -16,18 +16,22 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - Business model: completely free on Windows and Linux.
 
 ## Current status
-- 2026-12-26: **Phase 0 (Foundation) complete.** **Phase 1 (Core model & markdown engine) is next and not started.**
-- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. No app code yet beyond the Vite + React + TS skeleton.
-- To continue: start a new session for Phase 1 (see `ROADMAP.md`).
+- 2026-12-26: **Phase 1 (Core model & markdown engine) complete.** **Phase 2 (RTL mind-map editor) is next and not started.**
+- Core in `src/core/` (model, tree operations, safe Markdown renderer, `.md` parser/serializer, task rollup) with 70 Vitest tests; `npm test` and `npm run build` pass.
+- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. UI is still a placeholder page (no editor yet).
+- To continue: start a new session for Phase 2 (see `ROADMAP.md`).
 
 ## Stack
 - Chosen (approved 2026-12-26); rules and folder layout live in `AGENTS.md` §6: TypeScript + React + Vite, `@maxgraph/core` 0.25.3 (Apache-2.0) as diagram engine, Tauri 2 in Phase 7; targets Windows + Linux.
+- Markdown rendering: `marked` 18.4.4 with a custom allowlisting renderer; `jsdom` 28 is a dev dependency for DOM safety tests.
 
 ## Decision log
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
-| 2026-12-26 | License: MIT (default; user to confirm before Phase 1) | Public repo needs an OSS license; MIT is the simplest default | Active |
+| 2026-12-26 | `.md` ↔ tree mapping: first H1 is root (else `fallbackTitle`), H2–H6 nest by level, list items nest by indentation, `[ ]`/`[x]` map to task state; serializer writes root as H1 and other nodes as nested bullets | Round-trip for Phase 4 and predictable mind-map import/export | Active |
+| 2026-12-26 | Markdown renderer: `marked` 18 with a custom renderer; raw HTML escaped, images reduced to alt text, links allowlisted to http/https/mailto | Mature GFM parsing (emphasis, code, lists, tasks) without HTML/link injection | Active |
+| 2026-12-26 | License: MIT (`LICENSE` in repo since Phase 0) | Public repo needs an OSS license; MIT is the simplest default | Active |
 | 2026-12-26 | Phase-based workflow: `ROADMAP.md` defines phases, one phase per session; after each phase ask the user to start a new session | User request to progress step by step | Active |
 | 2026-12-26 | Stack approved: TypeScript + React + Vite + `@maxgraph/core`; Tauri 2 shell in Phase 7 | User approval after evaluation | Active |
 | 2026-12-26 | Public GitHub repository `amlakejamshidi1-code/xmind-alternative` is the project origin; commit and push after every phase | User request | Active |
@@ -43,7 +47,6 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - File format and persistence: own `.mindmap.json` + `.md`, or `.xmind` / `.drawio` compatibility too?
 - Product name (draw.io and Xmind names/logos cannot be used).
 - Confirm performance budgets (proposal: smooth pan/zoom at ~1,000 nodes, cold start under ~3 s, RAM under ~150 MB, installer under ~20 MB).
-- Confirm MIT license before Phase 1.
 
 ## Next steps
-- Start a new session and run Phase 1 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).
+- Start a new session and run Phase 2 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).
