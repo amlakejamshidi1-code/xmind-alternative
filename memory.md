@@ -16,10 +16,11 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - Business model: completely free on Windows and Linux.
 
 ## Current status
-- 2026-12-26: **Phase 3 (Tasks in any node) complete.** **Phase 4 (Open .md as mind map) is next and not started.**
-- React chrome in `src/ui/`, maxGraph canvas integration in `src/editor/`, and layout/persistence/tasks in `src/core/`; 108 Vitest tests in 9 files (`npm test`) and `npm run build` pass; full task flow verified in the browser (dev and production preview, desktop 1440×900 and mobile 390×844) with no console errors.
-- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. Launch shows an 8-node Persian starter map (with one open task and one done task); save downloads `mindmap.mindmap.json`.
-- To continue: start a new session for Phase 4 (see `ROADMAP.md`).
+- 2026-12-27: **Phase 4 (Open .md as mind map) complete.** **Phase 5 (Xmind-style features A) is next and not started.**
+- React chrome in `src/ui/`, maxGraph canvas integration in `src/editor/`, and layout/persistence/tasks/file parsing in `src/core/`; 123 Vitest tests in 10 files (`npm test`) and `npm run build` pass.
+- Sample `.md` files live in `samples/` (`persian-plan.md`, `meeting-notes.md`, `english-project.md`). Verified in the browser on the dev server: picker open of `persian-plan.md`, drag-drop of `meeting-notes.md` (root = file name), export downloads `mindmap.md` whose structure reparses identically, unsupported `.png` shows an error and leaves the map unchanged, mobile 390×844 layout fits; only console error is a pre-existing 404 (favicon).
+- Repository: public GitHub repo `amlakejamshidi1-code/xmind-alternative`. Launch shows an 8-node Persian starter map (with one open task and one done task); save downloads `mindmap.mindmap.json`, export downloads `mindmap.md`.
+- To continue: start a new session for Phase 5 (see `ROADMAP.md`); first finalize the prioritized Xmind Pro feature list with the user.
 
 ## Stack
 - Chosen (approved 2026-12-26); rules and folder layout live in `AGENTS.md` §6: TypeScript + React + Vite, `@maxgraph/core` 0.25.3 (Apache-2.0) as diagram engine, Tauri 2 in Phase 7; targets Windows + Linux.
@@ -29,6 +30,7 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 
 | Date | Decision | Reason | Status |
 |---|---|---|---|
+| 2026-12-27 | Open/export files: `parseDocumentFile(fileName, source)` in `src/core/persistence.ts` picks the parser by extension (`.mindmap.json`/`.json` → JSON; `.md`/`.markdown` → Markdown outline, root = first H1 else file name without extension); rejects unsupported types (`unsupported-type`), binary control characters (`binary-content`), and oversized/too-deep/too-many-node input; «بازکردن» accepts both kinds, drag-drop anywhere on the app opens the first file with an overlay, and «خروجی ‎.md» downloads `mindmap.md` via `serializeMarkdown` | Phase 4 requirement 5 end-to-end with clear errors and predictable round-trip | Active |
 | 2026-12-26 | Task UI rules: checkbox (`.mm-task-toggle`) only on nodes whose task ≠ none; clicking a card's checkbox toggles todo↔done; topbar task button, `T`/`t`/`ف` and (via panel) cycle none→todo→done; progress badge (`.mm-rollup`, "X از Y" with mini bar) shown only on nodes with at least one task strictly below, counting the node itself if it is a task; task panel «کارها» is an overlay listing open tasks with path breadcrumb, collapsible done section and click-to-jump | Xmind-style tasks in any box without cluttering task-free nodes; one clear place for task state and navigation | Active |
 | 2026-12-26 | `- [ ]` / `- [x]` marker rule: only a leading Markdown task-item marker on the first line of node text (`-`, `*`, `+`, or `1.` bullet, up to 3 leading spaces) maps to the node's task state and is stripped; applied on edit commit and on file open (`normalizeDocumentTasks`); live preview still shows the raw checkbox while typing | Lets users type task syntax in a node like Markdown while keeping the card clean and file state consistent | Active |
 | 2026-12-26 | Canvas coordinate math: maxGraph maps world→screen as `screen = scale * (world + translate)` (translate in world units); pure helpers in `src/editor/viewMath.ts` (`screenToWorld`, `worldToScreen`, `zoomTransformAround`, `panTransformByPixels`, `fitTransform`, `revealTransform`, `overlayOffset`), overlay/grid CSS offset is `translate * scale` | Fixes a Phase 2 bug where hit-test, zoom, pan, fit, ensureVisible and the editor overlay were only correct near 100% zoom | Active |
@@ -56,4 +58,4 @@ Sync rules live in `AGENTS.md` §2–§5. Keep entries short, newest first, one 
 - Confirm performance budgets (proposal: smooth pan/zoom at ~1,000 nodes, cold start under ~3 s, RAM under ~150 MB, installer under ~20 MB).
 
 ## Next steps
-- Start a new session and run Phase 4 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first).
+- Start a new session and run Phase 5 per `ROADMAP.md` (read `AGENTS.md`, `memory.md`, `ROADMAP.md` first); finalize the prioritized list of Xmind Pro features with the user before coding.

@@ -1249,6 +1249,32 @@ kbd {
   border-block-start: 1px solid var(--line);
 }
 
+/* ---------- Drag & drop ---------- */
+
+.drop-overlay {
+  position: absolute;
+  inset: 14px;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--accent-strong);
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+  background: rgba(230, 242, 238, 0.88);
+  border: 2px dashed var(--accent);
+  border-radius: 22px;
+  backdrop-filter: blur(3px);
+}
+
+.drop-overlay svg {
+  color: var(--accent);
+}
+
 .toast {
   position: absolute;
   inset-block-start: 16px;
@@ -1301,6 +1327,12 @@ kbd {
 
 @media (max-width: 1080px) {
   .shortcut-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .topbar-actions .btn-label {
     display: none;
   }
 }

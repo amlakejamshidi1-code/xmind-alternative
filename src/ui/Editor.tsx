@@ -4,12 +4,14 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type DragEvent as ReactDragEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
   MINDMAP_FILE_EXTENSION,
   MindMapFileError,
+  MARKDOWN_FILE_EXTENSION,
   addChild,
   addSibling,
   applyTaskMarker,
@@ -22,8 +24,9 @@ import {
   listTasks,
   moveNode,
   normalizeDocumentTasks,
-  parseMindMapFile,
+  parseDocumentFile,
   rollupTasks,
+  serializeMarkdown,
   serializeMindMap,
   setNodeText,
   setTaskState,
@@ -56,6 +59,8 @@ const FILE_ERROR_MESSAGES: Readonly<Record<MindMapFileErrorCode, string>> = {
   'duplicate-id': 'شناسهٔ تکراری در گره‌های فایل وجود دارد.',
   'too-large': 'فایل برای بازکردن بیش از حد بزرگ است.',
   'too-deep': 'عمق شاخه‌های این نقشه بیش از حد مجاز است.',
+  'unsupported-type': 'این نوع فایل پشتیبانی نمی‌شود؛ فایل ‎.mindmap.json یا ‎.md را باز کنید.',
+  'binary-content': 'محتوای این فایل متن معتبر نیست و نمی‌توان آن را به نقشه تبدیل کرد.',
 };
 
 const MAX_FILE_BYTES = 60_000_000;
@@ -102,6 +107,8 @@ export default function Editor() {
 
   const [selectedId, setSelectedId] = useState<NodeId>(doc.root.id);
   const [taskPanelOpen, setTaskPanelOpen] = useState(false);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const dragDepthRef = useRef(0);
 
   const [viewPercent, setViewPercent] = useState(100);
   const [canvasVersion, setCanvasVersion] = useState(0);
@@ -481,12 +488,8 @@ export default function Editor() {
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const input = event.currentTarget;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-
+  /** Open a .mindmap.json or .md file from the file picker or a drag-drop. */
+  const openFile = async (file: File): Promise<void> => {
     if (file.size > MAX_FILE_BYTES) {
       showToast('error', FILE_ERROR_MESSAGES['too-large']);
       return;
@@ -494,7 +497,7 @@ export default function Editor() {
 
     try {
       const source = await file.text();
-      const opened = normalizeDocumentTasks(parseMindMapFile(source));
+      const opened = normalizeDocumentTasks(parseDocumentFile(file.name, source));
 
       if (editingRef.current) {
         editingRef.current = null;
@@ -515,6 +518,65 @@ export default function Editor() {
           : 'خواندن فایل ناموفق بود.';
       showToast('error', text);
     }
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    void openFile(file);
+  };
+
+  const exportMarkdown = (): void => {
+    if (editingRef.current) {
+      pendingRevealRef.current = editingRef.current.id;
+      closeEditor();
+    }
+    const fileName = `mindmap${MARKDOWN_FILE_EXTENSION}`;
+    try {
+      downloadTextFile(fileName, serializeMarkdown(docRef.current), 'text/markdown;charset=utf-8');
+      showToast('success', `فایل «${fileName}» با ساختار نقشه ساخته شد.`);
+    } catch {
+      showToast('error', 'ساخت خروجی Markdown ناموفق بود.');
+    }
+    focusViewport();
+  };
+
+  const isFileDrag = (event: ReactDragEvent<HTMLElement>): boolean =>
+    Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+  const handleDragEnter = (event: ReactDragEvent<HTMLDivElement>): void => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDraggingFiles(true);
+  };
+
+  const handleDragOver = (event: ReactDragEvent<HTMLDivElement>): void => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDragLeave = (): void => {
+    if (dragDepthRef.current === 0) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDraggingFiles(false);
+  };
+
+  const handleDrop = (event: ReactDragEvent<HTMLDivElement>): void => {
+    if (!isFileDrag(event)) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDraggingFiles(false);
+    const file = event.dataTransfer.files?.[0];
+    if (!file) return;
+    if (editingRef.current) {
+      pendingRevealRef.current = editingRef.current.id;
+      closeEditor();
+    }
+    void openFile(file);
   };
 
   const zoomBy = (factor: number): void => {
@@ -612,7 +674,13 @@ export default function Editor() {
         : 'حذف تسک از گرهٔ انتخاب‌شده (T)';
 
   return (
-    <div className="editor-app">
+    <div
+      className="editor-app"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -630,17 +698,35 @@ export default function Editor() {
         </div>
 
         <div className="topbar-actions">
-          <button type="button" className="btn btn--primary" onClick={saveDocument} title="ذخیره (Ctrl+S)">
+          <button type="button" className="btn btn--primary" onClick={saveDocument} title="ذخیره (Ctrl+S)" aria-label="ذخیره (Ctrl+S)">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
               <path d="M12 4v10m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="btn-label">ذخیره</span>
           </button>
-          <button type="button" className="btn" onClick={openFileDialog} title="بازکردن فایل ‎.mindmap.json">
+          <button
+            type="button"
+            className="btn"
+            onClick={openFileDialog}
+            title="بازکردن فایل ‎.mindmap.json یا ‎.md (یا فایل را روی بوم رها کنید)"
+            aria-label="بازکردن فایل ‎.mindmap.json یا ‎.md"
+          >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
               <path d="M4 8.5V18a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 18V9.5A1.5 1.5 0 0 0 18.5 8H12l-2-2.5H5.5A1.5 1.5 0 0 0 4 7v1.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
             </svg>
             <span className="btn-label">بازکردن</span>
+          </button>
+          <button
+            type="button"
+            className="btn btn--export"
+            onClick={exportMarkdown}
+            title="خروجی Markdown (‎.md)"
+            aria-label="خروجی Markdown با پسوند ‎.md"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+              <path d="M12 15V5m0 10 3.5-3.5M12 15l-3.5-3.5M5 19h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="btn-label">خروجی ‎.md</span>
           </button>
           <button
             type="button"
@@ -686,9 +772,9 @@ export default function Editor() {
             ref={fileInputRef}
             className="visually-hidden"
             type="file"
-            accept=".mindmap.json,.json,application/json"
+            accept=".mindmap.json,.json,.md,.markdown,application/json,text/markdown,text/plain"
             onChange={handleFileChange}
-            aria-label="بازکردن پروندهٔ نقشهٔ ذهنی"
+            aria-label="بازکردن پروندهٔ نقشهٔ ذهنی یا Markdown"
           />
         </div>
       </header>
@@ -772,6 +858,15 @@ export default function Editor() {
           <span><kbd>T</kbd> تسک</span>
           <span><kbd>Delete</kbd> حذف</span>
         </div>
+
+        {isDraggingFiles ? (
+          <div className="drop-overlay" role="status" aria-live="polite">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" aria-hidden="true">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>فایل ‎.md یا ‎.mindmap.json را اینجا رها کنید</span>
+          </div>
+        ) : null}
 
         {toast ? (
           <div
