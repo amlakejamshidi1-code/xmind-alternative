@@ -20,17 +20,17 @@ If a session starts and any of the three files is missing or empty, recreate it 
 | File | Holds | Does not hold |
 |---|---|---|
 | `AGENTS.md` | Durable rules: how to work, conventions, guardrails, verification steps | Task status, dated history, phase definitions |
-| `memory.md` | Living state: goal, stack pointer, current phase, confirmed decisions with dates, open questions, next steps | Working rules, phase definitions |
-| `ROADMAP.md` | Phase definitions and each phase's scope and "Done when" criteria | Current status, decisions |
+| `memory.md` | Living state: goal, stack pointer, detailed current-work state, confirmed decisions with dates, open questions, next steps | Working rules, phase definitions, phase status |
+| `ROADMAP.md` | Phase definitions, each phase's scope and "Done when" criteria, and the phase-status column (Done / Next / Planned) | Dated decisions, work details |
 
 - Never copy the same fact into more than one file. Put it in the file that owns it; if a pointer is needed, name the other file only.
 - No other file in the project may redefine these rules. If a rule needs to change, edit it here.
 
 ## 3. Phase workflow (one phase per session)
 
-- Work proceeds phase by phase, one phase per session. `ROADMAP.md` defines the phases; `memory.md` records the current phase and its status.
-- Start of session: confirm the current phase from `memory.md` and work only within its scope. Do not start implementing a later phase, even if the current one finishes early.
-- A phase is complete only when its "Done when" criteria in `ROADMAP.md` are met, the relevant checks pass, `memory.md` is updated (current phase → next), and the work is committed and pushed.
+- Work proceeds phase by phase, one phase per session. `ROADMAP.md` defines the phases and their status; `memory.md` records detailed current-work state.
+- Start of session: the current phase is the one marked `Next` in `ROADMAP.md` (details in `memory.md`). Work only within its scope. Do not start implementing a later phase, even if the current one finishes early.
+- A phase is complete only when its "Done when" criteria in `ROADMAP.md` are met, the relevant checks pass, its status in the phase index becomes `Done` and the following phase becomes `Next`, `memory.md` is updated, and the work is committed and pushed.
 - As soon as a phase is complete: report what was done, then ask the user to start a new session for the next phase. Do not begin the next phase in the same session.
 - If the user asks for work outside the current phase's scope, say so and ask whether to fold it into the current phase or record it in `ROADMAP.md` for a later phase.
 - Scope changes are made in `ROADMAP.md` first, then reflected in `memory.md`.

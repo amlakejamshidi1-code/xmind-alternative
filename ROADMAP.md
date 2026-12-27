@@ -1,28 +1,28 @@
 # ROADMAP.md — Xmind Alternative (working title)
 
-Single source of truth for the development phases. `memory.md` records only the current phase and its status.
+Single source of truth for the development phases and their status. Status values: `Done`, `Next` (the next phase to start), `Planned`. `memory.md` records current-state details and decisions, not the phase list.
 
 ## How we work
 
 - One phase per session. A session never starts work on the next phase.
-- Session start: read `AGENTS.md`, `memory.md`, and this file; confirm the current phase from `memory.md`.
-- A phase is done when its "Done when" criteria are met, checks pass, `memory.md` is updated, and the work is committed and pushed.
+- Session start: read `AGENTS.md`, `memory.md`, and this file; the phase marked `Next` in the index below is the current phase.
+- A phase is done when its "Done when" criteria are met, checks pass, its status here changes to `Done` and the following phase to `Next`, `memory.md` is updated, and the work is committed and pushed.
 - After a phase is done, stop and ask the user to start a new session for the next phase.
 - Scope changes go through the user first: edit this file, then record the decision in `memory.md`. Rules live in `AGENTS.md`.
 
 ## Phase index
 
-| Phase | Title | Outcome |
-|---|---|---|
-| 0 | Foundation | Public repo, docs, runnable skeleton |
-| 1 | Core model & markdown engine | Pure TS core: tree model, .md ↔ mind map, markdown rendering, task rollup, tests |
-| 2 | RTL mind-map editor (first usable milestone) | Build/edit Persian mind maps with the keyboard, live markdown in nodes, save/open |
-| 3 | Tasks in any node | Checkbox in any node, progress rollup, task overview |
-| 4 | Open .md as mind map | Open/drag-drop `.md` → mind map, export back to `.md` |
-| 5 | Xmind-style features A: structure & content | Layouts, themes, markers/icons, notes, relationships/boundaries/summaries |
-| 6 | Xmind-style features B: modes & export | Outline, ZEN mode, search, export PNG/SVG/PDF/MD/OPML, `.xmind` if feasible |
-| 7 | Desktop packaging (Windows, Linux) | Tauri 2 shell, file associations, CI builds and releases |
-| 8 | Performance, polish, v1.0 | Budgets verified, 1,000-node smoothness, docs, v1.0 |
+| Phase | Title | Outcome | Status |
+|---|---|---|---|
+| 0 | Foundation | Public repo, docs, runnable skeleton | Done |
+| 1 | Core model & markdown engine | Pure TS core: tree model, .md ↔ mind map, markdown rendering, task rollup, tests | Done |
+| 2 | RTL mind-map editor (first usable milestone) | Build/edit Persian mind maps with the keyboard, live markdown in nodes, save/open | Done |
+| 3 | Tasks in any node | Checkbox in any node, progress rollup, task overview | Done |
+| 4 | Open .md as mind map | Open/drag-drop `.md` → mind map, export back to `.md` | Done |
+| 5 | Xmind-style features A: structure & content | Layouts, themes, markers/icons, notes, relationships/boundaries/summaries | Next |
+| 6 | Xmind-style features B: modes & export | Outline, ZEN mode, search, export PNG/SVG/PDF/MD/OPML, `.xmind` if feasible | Planned |
+| 7 | Desktop packaging (Windows, Linux) | Tauri 2 shell, file associations, CI builds and releases | Planned |
+| 8 | Performance, polish, v1.0 | Budgets verified, 1,000-node smoothness, docs, v1.0 | Planned |
 
 ## Phase 0 — Foundation
 
